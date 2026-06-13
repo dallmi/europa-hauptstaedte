@@ -27,10 +27,10 @@
   body{
     background:radial-gradient(120% 90% at 50% 0%,var(--bg2),var(--bg) 70%);
     color:var(--ink); font-family:var(--sans);
-    min-height:100%; display:flex; justify-content:center;
+    min-height:100dvh; height:100dvh; overflow:hidden; display:flex; justify-content:center;
     padding:18px; line-height:1.4;
   }
-  #app{width:100%; max-width:1060px; display:flex; flex-direction:column; gap:14px}
+  #app{width:100%; max-width:1060px; height:100%; display:flex; flex-direction:column; gap:14px}
 
   header{text-align:center}
   header h1{
@@ -55,7 +55,7 @@
   .mode-card p{margin:0; color:var(--muted); font-size:13px; line-height:1.45}
 
   /* ---------- Spielansicht ---------- */
-  #game{display:none; flex-direction:column; gap:12px}
+  #game{display:none; flex:1 1 auto; min-height:0; flex-direction:column; gap:12px}
   .statusbar{
     display:flex; align-items:center; gap:10px; flex-wrap:wrap;
     background:var(--panel); border:1px solid var(--panel-line); border-radius:12px;
@@ -80,8 +80,18 @@
   .map-wrap{
     background:var(--sea); border:1px solid var(--panel-line); border-radius:16px;
     padding:6px; position:relative; overflow:hidden;
+    flex:1 1 0; min-height:0; display:flex; align-items:center; justify-content:center;
   }
-  svg#map{display:block; width:100%; height:auto; touch-action:manipulation}
+  svg#map{display:block; width:auto; height:auto; max-width:100%; max-height:100%; touch-action:manipulation}
+  /* Spielfeld: einspaltig (Karte oben, Panel unten); ab 860px nebeneinander */
+  .play{display:flex; flex-direction:column; gap:12px; flex:1 1 auto; min-height:0}
+  .panel{display:flex; flex-direction:column; gap:12px; min-width:0}
+  @media(min-width:860px){
+    .play{flex-direction:row; gap:18px; align-items:stretch}
+    .map-wrap{flex:1 1 auto}
+    .panel{flex:0 0 420px; justify-content:center}
+    .panel .answers{grid-template-columns:1fr}
+  }
   .land{fill:var(--land); stroke:var(--land-stroke); stroke-width:.6; stroke-linejoin:round;
         transition:fill .15s}
   .grid{stroke:var(--sea-line); stroke-width:.5; fill:none}
@@ -199,13 +209,15 @@
 
     <div class="prompt" id="prompt"></div>
 
-    <div class="map-wrap">
-      <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="play">
+      <div class="map-wrap">
+        <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="panel">
+        <div class="answers" id="answers"></div>
+        <div class="feedback" id="feedback"></div>
+      </div>
     </div>
-
-    <div class="answers" id="answers"></div>
-
-    <div class="feedback" id="feedback"></div>
   </div>
 
   <!-- AUSWERTUNG -->
