@@ -514,16 +514,21 @@ function setupMode4(iso){
   el('typeOk').onclick=()=>{const v=el('typeIn').value.trim(); if(v&&!resolved)check(v,'Eingetippt');};
   el('typeIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){e.stopPropagation(); el('typeOk').click();} });
   if(SR){
+    let recTimer=null;
+    const stopListen=()=>{ const l=el('micLabel'); if(l)l.textContent='Antwort sprechen'; const m=el('micBtn'); if(m)m.classList.remove('listening'); if(recTimer){clearTimeout(recTimer);recTimer=null;} activeRec=null; };
     el('micBtn').onclick=()=>{
-      if(resolved||activeRec)return;
-      const rec=new SR(); activeRec=rec; rec.lang='de-DE'; rec.interimResults=false; rec.maxAlternatives=5;
-      el('micLabel').textContent='Höre zu…'; el('micBtn').classList.add('listening'); el('heard').textContent='…';
+      if(resolved)return;
+      if(activeRec){ try{activeRec.abort();}catch(_){} stopListen(); el('heard').textContent='Abgebrochen — zum Sprechen erneut antippen'; return; }   // 2. Tipp = Stopp
+      let rec; try{rec=new SR();}catch(_){ el('heard').textContent='Sprache hier nicht möglich — bitte eintippen'; return; }
+      activeRec=rec; rec.lang='de-DE'; rec.interimResults=false; rec.maxAlternatives=5;
+      el('micLabel').textContent='Höre zu…'; el('micBtn').classList.add('listening'); el('heard').textContent='… sprich jetzt';
       rec.onresult=e=>{ const alts=[...e.results[0]].map(r=>r.transcript);
         if(alts.some(a=>matchesCapital(a,C[iso].c))){ el('heard').innerHTML=`Gehört: „${alts[0]}"`; correct(); }
         else el('heard').innerHTML=`Gehört: „${alts[0]}" — noch nicht richtig, nochmal oder auflösen`; };
-      rec.onerror=ev=>{ el('heard').textContent = (ev.error==='not-allowed'||ev.error==='service-not-allowed') ? 'Mikrofon-Zugriff nötig — bitte erlauben' : 'Nicht verstanden — bitte nochmal'; };
-      rec.onend=()=>{ const l=el('micLabel'); if(l)l.textContent='Antwort sprechen'; const m=el('micBtn'); if(m)m.classList.remove('listening'); activeRec=null; };
-      try{rec.start();}catch(_){activeRec=null;}
+      rec.onerror=ev=>{ el('heard').textContent = (ev.error==='not-allowed'||ev.error==='service-not-allowed') ? 'Mikrofon nicht erlaubt — bitte eintippen' : (ev.error==='no-speech' ? 'Nichts gehört — nochmal oder eintippen' : 'Spracherkennung klappt hier nicht — bitte eintippen'); };
+      rec.onend=stopListen;
+      recTimer=setTimeout(()=>{ if(activeRec===rec){ try{rec.abort();}catch(_){} stopListen(); el('heard').textContent='Keine Reaktion vom Mikrofon — bitte die Hauptstadt eintippen'; } }, 7000);  // iOS-Hänger abfangen
+      try{rec.start();}catch(_){ stopListen(); el('heard').textContent='Sprache hier nicht möglich — bitte eintippen'; }
     };
   }
 }
