@@ -1,7 +1,7 @@
 /* Europas Hauptstädte — Service-Worker, macht die App offline-fähig.
    Strategie: cache-first. CACHE-Version erhöhen, wenn das Spiel
    aktualisiert wird, damit Geräte die neue Fassung holen. */
-const CACHE = "europa-hauptstaedte-v3";
+const CACHE = "europa-hauptstaedte-v4";
 const ASSETS = [
   "./",
   "./index.html",

@@ -42,7 +42,7 @@
 
   /* ---------- Menü ---------- */
   #menu{display:flex; flex-direction:column; gap:14px; align-items:center; padding:6px 0 12px}
-  .modes{display:grid; gap:12px; width:100%; grid-template-columns:repeat(3,1fr)}
+  .modes{display:grid; gap:12px; width:100%; grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
   @media(max-width:680px){.modes{grid-template-columns:1fr}}
   .mode-card{
     text-align:left; cursor:pointer; background:linear-gradient(180deg,#13203a,#0e1730);
@@ -148,6 +148,24 @@
   .rbtns{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
   footer{text-align:center; color:var(--muted2); font-size:11.5px; margin-top:2px}
 
+  /* Sprach-Modus */
+  .speak{display:flex; flex-direction:column; gap:13px; align-items:center; text-align:center; padding:6px 2px}
+  .mic{display:flex; align-items:center; gap:10px; background:var(--gold); color:#1a1305;
+    border:none; border-radius:12px; padding:14px 24px; font-size:16px; font-weight:600;
+    cursor:pointer; font-family:var(--sans); transition:.15s}
+  .mic .mic-ico{font-size:20px; line-height:1}
+  .mic:hover{background:var(--gold-glow)}
+  .mic:disabled{opacity:.5; cursor:default}
+  .mic.listening{background:var(--red); color:#fff; animation:micpulse 1.1s infinite}
+  @keyframes micpulse{0%,100%{box-shadow:0 0 0 0 rgba(214,90,85,.5)}50%{box-shadow:0 0 0 12px rgba(214,90,85,0)}}
+  .heard{color:var(--muted); font-size:14px; min-height:20px; line-height:1.4}
+  .typerow{display:flex; gap:8px; width:100%; max-width:360px}
+  .typerow input{flex:1; min-width:0; background:var(--panel); border:1px solid var(--panel-line);
+    color:var(--ink); border-radius:10px; padding:11px 13px; font-size:15px; font-family:var(--sans)}
+  .typerow input:focus{outline:none; border-color:var(--gold)}
+  .typerow input:disabled{opacity:.5}
+  .speak .reveal{margin-top:2px}
+
   /* ---- iPhone / kleine Screens: Karte flext, alles ohne Scrollen sichtbar ---- */
   @media (max-width:680px){
     html,body{height:100dvh}
@@ -192,6 +210,10 @@
       <button class="mode-card" data-mode="3">
         <div class="num">MODUS III</div><h3>Stadt verorten</h3>
         <p>Setze einen Punkt an die vermutete Lage der Hauptstadt. Bewertung nach Entfernung in km.</p>
+      </button>
+      <button class="mode-card" data-mode="4">
+        <div class="num">MODUS IV</div><h3>Hauptstadt sprechen</h3>
+        <p>Das Land leuchtet auf — sprich die Hauptstadt frei ins Mikrofon (oder tippe sie). Ohne Auswahl.</p>
       </button>
     </div>
   </div>
@@ -339,7 +361,7 @@ function addLabel(iso){
 }
 
 /* ---------- Spielzustand ---------- */
-let mode, queue, idx, score, streak, bestStreak, correctCount, dists, answered;
+let mode, queue, idx, score, streak, bestStreak, correctCount, dists, answered, activeRec=null;
 
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
@@ -349,7 +371,7 @@ function start(m){
   idx=0; score=0; streak=0; bestStreak=0; correctCount=0; dists=[];
   menu.style.display='none'; result.style.display='none';
   game.style.display='flex'; header.style.display='block';
-  el('modeName').textContent={1:'Land → Hauptstadt',2:'Land finden',3:'Stadt verorten'}[m];
+  el('modeName').textContent={1:'Land → Hauptstadt',2:'Land finden',3:'Stadt verorten',4:'Hauptstadt sprechen'}[m];
   el('qTot').textContent=ROUND;
   drawMap();
   nextQ();
@@ -364,10 +386,12 @@ function nextQ(){
   el('feedback').innerHTML='';
   el('answers').innerHTML='';
   svg.classList.remove('clickable');
+  if(activeRec){try{activeRec.abort();}catch(_){} activeRec=null;}
   const iso=queue[idx];
   if(mode===1) setupMode1(iso);
   else if(mode===2) setupMode2(iso);
-  else setupMode3(iso);
+  else if(mode===3) setupMode3(iso);
+  else setupMode4(iso);
 }
 
 /* ----- Modus 1: Land hervorheben, Hauptstadt wählen ----- */
@@ -454,6 +478,56 @@ function setupMode3(iso){
   el('feedback').innerHTML='<div class="hint">Auf die vermutete Lage tippen</div>';
 }
 
+/* ----- Modus 4: Hauptstadt frei sprechen / tippen ----- */
+function normCity(s){return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
+const CAP_ALT={Kiew:['kyiv','kyjiw','kiev'],Moskau:['moscow','moskva'],Brüssel:['brussels','brussel'],Lissabon:['lisbon','lisboa'],Bukarest:['bucharest'],Prag:['prague','praha'],Wien:['vienna'],Athen:['athens'],Rom:['rome','roma'],Bern:['berne'],Kopenhagen:['copenhagen','kobenhavn'],Warschau:['warsaw'],Belgrad:['belgrade'],Nikosia:['nicosia'],Tiflis:['tbilisi','tbilissi'],'Chișinău':['chisinau','kischinau','kischinew'],Jerewan:['yerevan','eriwan'],Pristina:['prishtina'],Luxemburg:['luxembourg']};
+function matchesCapital(text,cap){
+  const t=normCity(text); if(!t)return false;
+  const targets=[cap,...(CAP_ALT[cap]||[])].map(normCity).filter(Boolean);
+  return targets.some(tg=> t===tg || (tg.length>=4&&t.includes(tg)) || (t.length>=4&&tg.includes(t)) || lev(t,tg)<=(tg.length>6?2:1));
+}
+function setupMode4(iso){
+  el('prompt').innerHTML=`<div class="lead">Sag die Hauptstadt von</div><div class="subj gold">${C[iso].n}</div>`;
+  landEl(iso).classList.add('target');
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const wrap=el('answers'); wrap.innerHTML='';
+  const box=document.createElement('div'); box.className='speak';
+  box.innerHTML=`
+    <button class="mic" id="micBtn"${SR?'':' style="display:none"'}><span class="mic-ico">🎤</span><span id="micLabel">Antwort sprechen</span></button>
+    <div class="heard" id="heard">${SR?'Aufs Mikrofon tippen und die Hauptstadt sprechen':'Spracherkennung hier nicht verfügbar — bitte tippen'}</div>
+    <div class="typerow"><input id="typeIn" type="text" placeholder="… oder Hauptstadt eintippen" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn-ghost" id="typeOk">OK</button></div>
+    <button class="btn-ghost reveal" id="revealBtn">Auflösen</button>`;
+  wrap.appendChild(box);
+  el('feedback').innerHTML='';
+  let resolved=false;
+  const lock=()=>['micBtn','typeIn','typeOk','revealBtn'].forEach(id=>{const x=el(id);if(x)x.disabled=true;});
+  function correct(){ if(resolved)return; resolved=true; if(activeRec){try{activeRec.abort();}catch(_){}activeRec=null;}
+    lock(); landEl(iso).classList.replace('target','correct'); win(iso,100); }
+  function give(){ if(resolved)return; resolved=true; if(activeRec){try{activeRec.abort();}catch(_){}activeRec=null;}
+    lock(); lose(`Die Hauptstadt von <b>${C[iso].n}</b> ist <b>${C[iso].c}</b>.`); }
+  function check(text,verb){
+    if(matchesCapital(text,C[iso].c)){ el('heard').innerHTML=`${verb}: „${text}"`; correct(); }
+    else el('heard').innerHTML=`${verb}: „${text}" — noch nicht richtig, nochmal oder auflösen`;
+  }
+  el('revealBtn').onclick=give;
+  el('typeOk').onclick=()=>{const v=el('typeIn').value.trim(); if(v&&!resolved)check(v,'Eingetippt');};
+  el('typeIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){e.stopPropagation(); el('typeOk').click();} });
+  if(SR){
+    el('micBtn').onclick=()=>{
+      if(resolved||activeRec)return;
+      const rec=new SR(); activeRec=rec; rec.lang='de-DE'; rec.interimResults=false; rec.maxAlternatives=5;
+      el('micLabel').textContent='Höre zu…'; el('micBtn').classList.add('listening'); el('heard').textContent='…';
+      rec.onresult=e=>{ const alts=[...e.results[0]].map(r=>r.transcript);
+        if(alts.some(a=>matchesCapital(a,C[iso].c))){ el('heard').innerHTML=`Gehört: „${alts[0]}"`; correct(); }
+        else el('heard').innerHTML=`Gehört: „${alts[0]}" — noch nicht richtig, nochmal oder auflösen`; };
+      rec.onerror=ev=>{ el('heard').textContent = (ev.error==='not-allowed'||ev.error==='service-not-allowed') ? 'Mikrofon-Zugriff nötig — bitte erlauben' : 'Nicht verstanden — bitte nochmal'; };
+      rec.onend=()=>{ const l=el('micLabel'); if(l)l.textContent='Antwort sprechen'; const m=el('micBtn'); if(m)m.classList.remove('listening'); activeRec=null; };
+      try{rec.start();}catch(_){activeRec=null;}
+    };
+  }
+}
+
 /* ---------- gewinnen / verlieren / weiter ---------- */
 function win(iso,pts){ correctCount++; streak++; bestStreak=Math.max(bestStreak,streak); score+=pts; updStatus();
   feedbackBox('ok',`Richtig — die Hauptstadt von <b>${C[iso].n}</b> ist <b>${C[iso].c}</b>.`); }
@@ -494,7 +568,7 @@ document.addEventListener('keydown',e=>{
   if(game.style.display!=='none' && mode===1 && !answered && /^[1-4]$/.test(e.key)){
     const b=el('answers').children[+e.key-1]; if(b)b.click();
   }
-  if(e.key==='Enter'){const n=document.querySelector('.btn-next'); if(n)n.click();}
+  if(e.key==='Enter'){const n=document.querySelector('#feedback .btn-next'); if(n)n.click();}
 });
 </script>
 <script>
