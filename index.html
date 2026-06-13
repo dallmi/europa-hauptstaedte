@@ -137,6 +137,28 @@
   #result .rgrade{font-size:18px}
   .rbtns{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
   footer{text-align:center; color:var(--muted2); font-size:11.5px; margin-top:2px}
+
+  /* ---- iPhone / kleine Screens: Karte flext, alles ohne Scrollen sichtbar ---- */
+  @media (max-width:680px){
+    html,body{height:100dvh}
+    body{padding:10px; min-height:100dvh; overflow:hidden}
+    #app{gap:9px; height:100%}
+    header h1{font-size:25px}
+    header p{font-size:11px; margin-top:2px}
+    #game{flex:1 1 auto; min-height:0; gap:9px}
+    .statusbar{padding:7px 11px; font-size:12px; gap:6px 8px}
+    .prompt{min-height:0}
+    .prompt .lead{font-size:13px}
+    .prompt .subj{font-size:23px}
+    .map-wrap{flex:1 1 0; min-height:64px; display:flex; align-items:center; justify-content:center; padding:5px}
+    svg#map{width:auto; height:auto; max-width:100%; max-height:100%}
+    .answers{gap:8px}
+    .ans{padding:10px 13px; font-size:15px}
+    .feedback{min-height:0; gap:6px}
+    .fb-text{font-size:13.5px}
+    .btn-next{padding:9px 22px; font-size:14px}
+    footer{display:none}
+  }
 </style>
 </head>
 <body>
