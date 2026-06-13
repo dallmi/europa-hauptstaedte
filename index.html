@@ -165,6 +165,8 @@
   .typerow input:focus{outline:none; border-color:var(--gold)}
   .typerow input:disabled{opacity:.5}
   .speak .reveal{margin-top:2px}
+  /* beim Tippen (iOS-Tastatur) Layout entriegeln, damit das Feld sichtbar bleibt */
+  body.kbd{height:auto; min-height:100dvh; overflow:auto}
 
   /* ---- iPhone / kleine Screens: Karte flext, alles ohne Scrollen sichtbar ---- */
   @media (max-width:680px){
@@ -212,8 +214,8 @@
         <p>Setze einen Punkt an die vermutete Lage der Hauptstadt. Bewertung nach Entfernung in km.</p>
       </button>
       <button class="mode-card" data-mode="4">
-        <div class="num">MODUS IV</div><h3>Hauptstadt sprechen</h3>
-        <p>Das Land leuchtet auf — sprich die Hauptstadt frei ins Mikrofon (oder tippe sie). Ohne Auswahl.</p>
+        <div class="num">MODUS IV</div><h3>Hauptstadt frei</h3>
+        <p>Das Land leuchtet auf — gib die Hauptstadt frei aus dem Kopf ein: am Desktop per Sprache, am iPhone per Tippen. Ohne Auswahl.</p>
       </button>
     </div>
   </div>
@@ -488,15 +490,17 @@ function matchesCapital(text,cap){
   return targets.some(tg=> t===tg || (tg.length>=4&&t.includes(tg)) || (t.length>=4&&tg.includes(t)) || lev(t,tg)<=(tg.length>6?2:1));
 }
 function setupMode4(iso){
-  el('prompt').innerHTML=`<div class="lead">Sag die Hauptstadt von</div><div class="subj gold">${C[iso].n}</div>`;
-  landEl(iso).classList.add('target');
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const useVoice=SR && !isIOS;   // iOS: Web-Spracherkennung gesperrt/unzuverlässig -> reiner Tipp-Modus
+  el('prompt').innerHTML=`<div class="lead">${useVoice?'Sag':'Tippe'} die Hauptstadt von</div><div class="subj gold">${C[iso].n}</div>`;
+  landEl(iso).classList.add('target');
   const wrap=el('answers'); wrap.innerHTML='';
   const box=document.createElement('div'); box.className='speak';
   box.innerHTML=`
-    <button class="mic" id="micBtn"${SR?'':' style="display:none"'}><span class="mic-ico">🎤</span><span id="micLabel">Antwort sprechen</span></button>
-    <div class="heard" id="heard">${SR?'Aufs Mikrofon tippen und die Hauptstadt sprechen':'Spracherkennung hier nicht verfügbar — bitte tippen'}</div>
-    <div class="typerow"><input id="typeIn" type="text" placeholder="… oder Hauptstadt eintippen" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn-ghost" id="typeOk">OK</button></div>
+    <button class="mic" id="micBtn"${useVoice?'':' style="display:none"'}><span class="mic-ico">🎤</span><span id="micLabel">Antwort sprechen</span></button>
+    <div class="heard" id="heard">${useVoice?'Aufs Mikrofon tippen und die Hauptstadt sprechen':'Hauptstadt frei aus dem Kopf eintippen'}</div>
+    <div class="typerow"><input id="typeIn" type="text" placeholder="${useVoice?'… oder Hauptstadt eintippen':'Hauptstadt eintippen…'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn-ghost" id="typeOk">OK</button></div>
     <button class="btn-ghost reveal" id="revealBtn">Auflösen</button>`;
   wrap.appendChild(box);
   el('feedback').innerHTML='';
@@ -513,7 +517,10 @@ function setupMode4(iso){
   el('revealBtn').onclick=give;
   el('typeOk').onclick=()=>{const v=el('typeIn').value.trim(); if(v&&!resolved)check(v,'Eingetippt');};
   el('typeIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){e.stopPropagation(); el('typeOk').click();} });
-  if(SR){
+  // iOS: beim Tippen Layout entriegeln, damit die Tastatur das Feld nicht verdeckt
+  el('typeIn').addEventListener('focus',()=>{ document.body.classList.add('kbd'); setTimeout(()=>{const t=el('typeIn'); if(t)t.scrollIntoView({block:'center'});},250); });
+  el('typeIn').addEventListener('blur',()=>document.body.classList.remove('kbd'));
+  if(useVoice){
     let recTimer=null;
     const stopListen=()=>{ const l=el('micLabel'); if(l)l.textContent='Antwort sprechen'; const m=el('micBtn'); if(m)m.classList.remove('listening'); if(recTimer){clearTimeout(recTimer);recTimer=null;} activeRec=null; };
     el('micBtn').onclick=()=>{
